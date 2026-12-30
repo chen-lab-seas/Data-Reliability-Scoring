@@ -6,149 +6,139 @@ Code for the paper:
 Yiling Chen, Shi Feng, Paul Kattuman, Fang-Yi Yu
 arXiv:2510.17085
 
-## CIFAR-10 score in Section 5.2
+## Figure sources
 
-The image experiment uses the eight-dimensional **convex hull volume**
-of the reported class centroids after multiplying the embeddings by 10.
-For each nonempty reported class, average its scaled embeddings, then
-pass those centroids to SciPy's ConvexHull and take its volume.
+Figure numbers below refer to [arXiv:2510.17085v2](https://arxiv.org/abs/2510.17085v2).
+Cell numbers start at zero. The mappings use saved outputs in the
+[archived notebooks](https://github.com/chen-lab-seas/Data-Reliability-Scoring/tree/1ca9ce8ca1f221a2601cb5824aeea0984071ab66/notebooks).
+We compared the PNG files in the preprint source directly with the decoded PNGs
+in the notebooks. These matches identify the saved figures without rerunning the experiments.
 
-This statistic differs from the inner product Gram determinant described
-in the [earlier text of Section 5.2](https://arxiv.org/abs/2510.17085).
-Ten class vectors in eight dimensions give a Gram matrix of rank at most eight. Convex hull volume
-can vary in this setting. The Gram determinant guarantees do not directly
-apply to this statistic.
+| Figure or table | Source | What the archived output shows |
+| --- | --- | --- |
+| Figures 2a, 2b and 3a | [synthetic_data_exp.ipynb](notebooks/synthetic_data_exp.ipynb), cell 0 | Categorical data, six policies and a plug-in Gram determinant. The three PNGs match exactly. |
+| Figures 4a, 4b and 5 | [image_data_exp.ipynb](notebooks/image_data_exp.ipynb), cell 2 | Synthetic two-dimensional embeddings and convex hull area. The three PNGs match exactly. |
+| Table 1 | [employment_data_exp.ipynb](notebooks/employment_data_exp.ipynb), cells 0–1 | The saved scores agree with the three reported values after rounding. |
+| Appendix figures | [additional_synthetic_data_exp.ipynb](notebooks/additional_synthetic_data_exp.ipynb) | Partial matches and implementation differences are described below. |
 
-The [original notebook](https://github.com/chen-lab-seas/Data-Reliability-Scoring/blob/1ca9ce8ca1f221a2601cb5824aeea0984071ab66/notebooks/image_data_exp.ipynb)
-contains a single-policy CIFAR-10 example with 101 seeds and standard
-deviations. Its final synthetic study uses a different input. For a
-six-policy reconstruction of the paper settings, save the first cell's
-arrays with `np.savez("features.npz", X=X, Y=Y)`. From the repository
-root use `python image_protocol.py notebooks/features.npz > trials.csv`
-with the actual location of that file. The CSV records hull volume,
-Hamming distance and L2 error for each of 100 trials at each corruption
-probability from 0 to 0.40 in steps of 0.04. Within each policy and
-probability, summarize each metric by its mean and sample SD divided by 10.
+The available notebook outputs do not establish the figure-generation procedures
+for Figures 3b, 6 and 15–17.
 
-This new implementation uses seed 0, one fixed mixed policy matrix and
-empirical class centroid cosine similarity for the image analogue of row
-similarity. These conventions have not been verified against historical
-run logs. The published figures have not been regenerated.
+## Synthetic embeddings and the separate CIFAR-10 example
 
-## Overview
+Section 5.2 of v2 attributed Figures 4–5 to CIFAR-10. The three plots come from
+the self-contained **third code cell** of `image_data_exp.ipynb`. Its saved PNGs
+match `contrastive_system_p.png`, `contrastive_system_hamming.png` and
+`contrastive_system_l2.png`, in that order.
 
-This paper introduces the **Gram Determinant Score**, a method for assessing the reliability of reported data without access to ground truth. Given reported labels x-hat and auxiliary observations y drawn from an unknown experiment P(y|x), the score measures how well the reported labels separate the observation distributions across classes.
+- The cell draws 5,000 uniform labels from five classes. Each embedding is a point
+  on the unit circle at angle `2πx/5` plus independent Gaussian noise with
+  standard deviation 0.25 per coordinate. The data generator uses seed 123.
+- The six policies include a row-similarity policy based on a separate random
+  row-stochastic matrix. For each policy, the plotted corruption probability
+  equals one minus the retention probability. It ranges from 0 to 0.40 in steps of 0.04.
+- The score is the **area of the convex hull** of the means of the nonempty
+  reported classes. Points show means and error bars show sample standard
+  deviations over seeds 0 through 100. The Gram determinant ordering guarantees
+  do not directly apply to hull area.
 
-**Score definition (Definition 4.5):** For reported labels x-hat in {1,...,d} and observations y, define the d x d matrix
+Cells 0–1 contain a separate CIFAR-10 example. Cell 0 trains a SimCLR ResNet-18
+and extracts 10,000 normalized eight-dimensional embeddings. Cell 1 multiplies
+these embeddings by ten and computes the eight-dimensional convex hull volume
+of the reported-class centroids under random replacement only. It reports
+sample standard deviations over 101 seeds. A linear-kernel Gram matrix of ten
+class vectors in eight dimensions has rank at most eight, so its determinant
+vanishes.
 
-    G-hat(x, x') = (1/N^2) * sum_{n: x-hat_n = x} sum_{n': x-hat_{n'} = x'} 1[y_n = y_{n'}]
+### Optional CIFAR-10 extension
 
-The plug-in Gram determinant score is Gamma = det(G-hat). Geometrically, Gamma measures the volume of the parallelepiped spanned by the class-conditional observation distributions: more reliable (less manipulated) data yields more distinct per-class distributions and therefore a larger score.
+[`image_protocol.py`](image_protocol.py) illustrates how six policies can be
+applied to the CIFAR-10 embeddings. It was added separately and did not generate
+any of the published plots. Its choices include seed 0, a fixed mixed-policy
+matrix, cosine similarity of empirical class means, and 100 trials per condition.
 
-**Kernel variant (Definition 4.9/4.11):** For continuous y, replace the indicator with a kernel K(y,y'), e.g., Gaussian K(y,y') = exp(-||y-y'||^2 / sigma^2) or inner product K(y,y') = <y,y'>.
-
-**Key properties:**
-- Theorem 4.3: Score preserves reliability orderings under exact match, Blackwell dominance, and approximate Hamming corruption.
-- Proposition 4.4: Score rankings do not depend on the unknown experiment matrix P.
-
-## Repository Structure
-
-```
-Data-Reliability-Scoring/
-  notebooks/
-    synthetic_data_exp.ipynb        -- Experiment 1 (Section 5.1), Figures 2-3, and score comparison (Appendix G)
-    additional_synthetic_data_exp.ipynb  -- Supplemental Exp 1 and Exp 2 variants with Gaussian/delta kernels and sample-size studies
-    employment_data_exp.ipynb       -- Experiment 3 (Section 5.3), Table 1: CES employment data
-    image_data_exp.ipynb            -- Experiment 2 (Section 5.2), CIFAR-10 SimCLR embeddings and a convex hull proxy
-  data/
-    DTS_FedTaxDpst_20051003_20230213.csv  -- Treasury Daily Tax Statement withheld tax deposits
-    tri_000000_NSA.csv                    -- BLS CES Total Nonfarm Employment vintage table (NSA)
-```
-
-## Requirements
-
-```
-numpy
-matplotlib
-pandas
-scipy
-torch
-torchvision
-tqdm
-```
-
-## Notebooks
-
-### synthetic_data_exp.ipynb
-
-Reproduces **Figure 2** and the score comparison in **Appendix G**.
-
-- **Cell 0 (Section 5.1, Figure 2):** N=4000, d=5, M=100 Monte Carlo runs. Generates categorical data X ~ Uniform{0..4}, Y ~ P[X] for a random experiment matrix P. Applies six manipulation policies at varying corruption rates (keep-prob p in [0.5, 1.0]) and plots the plug-in Gram determinant score against p, Hamming distance, and L2 norm. All six policies are ranked consistently by the score.
-
-- **Cell 1 (Appendix G):** Compares the Gram determinant score against four alternatives (topd_volume, max_correlation, kyfan_sum, chi2_mi) across five manipulation policies, M=80 runs.
-
-### additional_synthetic_data_exp.ipynb
-
-Supplemental experiments varying kernel type (delta vs. Gaussian), manipulation type (uniform random vs. Gaussian noise), experimental setup (Exp 1 categorical Y vs. Exp 2 continuous Y), and sample size.
-
-| Cell | Setting | Kernel | Manipulation |
-|------|---------|--------|--------------|
-| 0  | Exp 1 (N=10000) | Delta | Uniform random |
-| 1  | Exp 1 (N=10000) | Delta | Gaussian noise (sigma_0) |
-| 2  | Exp 1 (N=10000) | Gaussian | Uniform random |
-| 3  | Exp 1 (N=10000) | Gaussian | Gaussian noise |
-| 4  | Exp 2 (N=1000, d=4) | Gaussian | Uniform random |
-| 5  | Exp 2 (N=1000, d=4) | Gaussian | Gaussian noise |
-| 6  | Exp 2 (N=1000, d=4) | Delta (quantile buckets) | Uniform random |
-| 7  | Exp 2 (N=1000, d=4) | Delta (quantile buckets) | Gaussian noise |
-| 8  | **Figure 3**: sample-size study, Exp 1 | Gaussian | Uniform random |
-| 9  | Sample-size study, Exp 1 | Gaussian | Gaussian noise |
-| 10 | Sample-size study, Exp 2 | Gaussian | Uniform random |
-| 11 | Sample-size study, Exp 2 | Delta (quantile buckets) | Gaussian noise |
-
-Figure 3 (cells 8-9) plots the fraction of Monte Carlo trials in which the score ranking matches the ground-truth manipulation-severity ordering, for N in {250, 500, 1000, 2000, 4000}.
-
-### employment_data_exp.ipynb
-
-**Table 1** (Section 5.3) uses 209 aligned months and 208 usable monthly
-differences. For the four-by-four count table C, the reported scale is
-det(C)^2. The normalized plug-in determinant det(CCᵀ/N²) is det(C)^2/N⁸
-with N = 208. The ordering is the same. Archived cell outputs predate
-the added sample-size check.
-
-Uses real BLS CES employment data (three vintages of Total Nonfarm employment) as reported data x-hat, and Treasury withheld income and employment tax deposits as external observations y.
-
-- **Cell 0:** Loads and aligns the vintage table and Treasury DTS series. Produces `merged_XY1` with columns X1_first, X2_after1m, X3_final, Y1.
-- **Cell 1:** Computes month-over-month increments, discretizes into d=4 quantile buckets, and computes the plug-in Gram determinant score for each vintage. Expected ordering: Final > 1-Month Revision > First Release, matching the paper's Table 1 values (3.504e6, 24.920e6, 33.919e6).
-
-### image_data_exp.ipynb
-
-The notebook retains the original convex hull calculation and saved outputs.
-
-Uses CIFAR-10 images with a SimCLR ResNet-18 encoder (8-dim projections) as observations y. Class labels serve as x, and manipulated labels as x-hat.
-
-- **Cell 0:** Trains SimCLR (ResNet-18, projection_dim=8, InfoNCE loss, tau=0.5, 60 epochs, batch=256, lr=5e-3, Adam) on CIFAR-10 training set. Extracts L2-normalized 8-dim embeddings for the 10000 test images.
-- **Cell 1:** Computes the image statistic (convex hull volume of per-class mean embeddings) for the random manipulation policy across p in [0.6, 1.0], 101 seeds. Here p is the retention probability.
-- **Cell 2:** Sample-size ranking study in the image setting using 2D synthetic embeddings (class centroids on a circle) and all six manipulation policies.
-
-## Data
-
-**Treasury DTS (`DTS_FedTaxDpst_20051003_20230213.csv`):** Daily Treasury Statement federal tax deposit records from 2005-10-03 to 2023-02-13. The experiment uses the "Withheld Income and Employment Taxes" category, aggregated to monthly totals.
-
-**BLS CES vintage table (`tri_000000_NSA.csv`):** Total Nonfarm Employment (not seasonally adjusted), BLS CES vintage releases. Each column is a vintage snapshot; the code extracts the first release, one-month revision, and final (benchmark) value for each reference month.
-
-## How to Run
-
-Run the notebooks in order within their respective sections. The employment notebook requires the two CSV files in `../data/` relative to the notebooks directory. The image notebook downloads CIFAR-10 automatically on first run and saves `simclr_model.pth` in the working directory.
+To use this extension, save the arrays from cell 0 before running cell 2,
+which assigns new values to the labels. In the notebook directory use
+`import numpy as np` and `np.savez("features.npz", X=X, Y=Y)`. From the
+repository root the command is
 
 ```bash
-jupyter notebook notebooks/synthetic_data_exp.ipynb
-jupyter notebook notebooks/additional_synthetic_data_exp.ipynb
-jupyter notebook notebooks/employment_data_exp.ipynb
-jupyter notebook notebooks/image_data_exp.ipynb
+python image_protocol.py notebooks/features.npz > trials.csv
 ```
 
-The employment and synthetic notebooks run in minutes on CPU. The image notebook requires a GPU for the SimCLR training step (cell 0); evaluation and scoring (cells 1-2) run on CPU.
+## Categorical experiment
+
+In `synthetic_data_exp.ipynb`, cell 0 uses 4,000 observations in five classes
+and generates a row-normalized random experiment matrix. The code uses seed 42.
+The plug-in score is `det(C)²` for the square table of joint **frequencies**
+of reports and observations. Figures 2 and 3a show means with approximate
+95% confidence intervals (1.96 times the sample standard error) over 100 trials.
+
+The mixed policy here and in the synthetic embedding experiment samples one
+Dirichlet vector per row and fixes it across trials. With zero-based labels the
+initial concentrations are
+
+```text
+a[i,j] = 1.2 + 23.8 I(i=j) + exp(-5 dist_ring(i,j)) + exp(j-i) + 5 I(j=0)
+```
+
+Each diagonal entry is then replaced by one plus the maximum of its row,
+including the initial diagonal. These are the parameters in the code for
+the matched figures.
+
+Cell 1 is a separate comparison using 80 runs and six policies. It includes
+a Ky Fan sum and omits KL divergence. Its `topd_volume` multiplies every
+singular value of the centered, whitened residual matrix, so it vanishes
+in exact arithmetic. Figure 6 uses a different comparison. Figure 3b plots
+average Kendall–tau distances, whereas the sample-size cells in the additional
+notebook count exact matches.
+
+## Supplemental simulations
+
+The following table records exact PNG matches in
+`additional_synthetic_data_exp.ipynb` against v2. A match identifies a panel’s
+source even when the implemented computation differs from the caption.
+
+| Cells | Matching panels | Implementation |
+| --- | --- | --- |
+| 1–3 | Figures 8–10, panels a–c, respectively | Categorical observations, 10,000 samples, five classes. Cell 3 calls the delta routine from cell 1 despite defining a Gaussian routine. |
+| 4–7 | Figures 11–14, panels a–c, respectively | Gaussian observations, 1,000 samples, four classes. Cells 4 and 6 draw replacements from 0–3 for labels 1–4. In cell 4 the score skips label zero, while cell 6 maps it to the last row. |
+| 8–11 | Figures 9d, 10d, 11d and 14d, respectively | Sample sizes of 250, 500, 1,000, 2,000 and 4,000. Reversing the score array with `np.flip` changes the pairing of conditions and can change the ranking comparison. |
+
+For panels a–c listed above, error bars are 1.96 standard errors over 1,000
+trials. The Gaussian routines pair observations by position up to the smaller
+class count and average their similarities. The paper’s plug-in estimator
+uses all pairs with a common normalization. The saved Gaussian comparisons
+therefore cannot establish the performance of that estimator. The matched
+panel d outputs show exact-order comparisons with one standard error over
+1,000 trials. Cell 11 uses noise levels 0.5 through 1.0 in steps of 0.1.
+
+## Employment data
+
+The notebook aligns 209 months of BLS CES employment estimates and Treasury
+withholding deposits. It differences both series and places the 208 changes
+into four quantile buckets per variable. For the resulting four-by-four
+**count** table `C`, Table 1 reports `det(C)²`. Dividing by `208⁸` gives
+the normalized plug-in score and preserves the ordering.
+
+| CES vintage | Saved score, rounded to the nearest integer |
+| --- | ---: |
+| First release | 3,504,384 |
+| One-month revision | 24,920,064 |
+| Last available vintage | 33,918,976 |
+
+The file `data/tri_000000_NSA.csv` contains CES vintages through January 2025.
+The Treasury file `data/DTS_FedTaxDpst_20051003_20230213.csv` covers October 3,
+2005 through February 13, 2023. The last monthly total is partial. The archived
+outputs predate the notebook’s sample-size check.
+
+## Using the notebooks
+
+The numerical examples use NumPy, SciPy, pandas, Matplotlib and tqdm.
+The CIFAR-10 training cell also uses PyTorch and torchvision. It downloads
+CIFAR-10 and saves `simclr_model.pth` in the working directory. The synthetic
+embedding cell can run independently of training. The employment notebook
+expects the two CSV files in `../data/` relative to the notebook directory.
 
 ## Citation
 

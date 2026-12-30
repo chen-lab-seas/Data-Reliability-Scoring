@@ -1,4 +1,11 @@
-"""Section 5.2 convex hull reconstruction. Usage: python image_protocol.py features.npz > runs.csv"""
+"""Illustrative six-policy extension of the CIFAR-10 example.
+
+This separate script uses 10,000 eight-dimensional embeddings. The plots in
+Figures 4 and 5 of arXiv:2510.17085v2 come from the synthetic two-dimensional
+example in the third code cell of notebooks/image_data_exp.ipynb.
+
+Usage: python image_protocol.py features.npz > runs.csv
+"""
 import csv
 import sys
 import numpy as np
