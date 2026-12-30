@@ -6,6 +6,35 @@ Code for the paper:
 Yiling Chen, Shi Feng, Paul Kattuman, Fang-Yi Yu
 arXiv:2510.17085
 
+## CIFAR-10 score in Section 5.2
+
+The image experiment uses the eight-dimensional **convex hull volume**
+of the reported class centroids after multiplying the embeddings by 10.
+For each nonempty reported class, average its scaled embeddings, then
+pass those centroids to SciPy's ConvexHull and take its volume.
+
+This statistic differs from the inner product Gram determinant described
+in the [earlier text of Section 5.2](https://arxiv.org/abs/2510.17085).
+Ten class vectors in eight dimensions give a Gram matrix of rank at most eight. Convex hull volume
+can vary in this setting. The Gram determinant guarantees do not directly
+apply to this statistic.
+
+The [original notebook](https://github.com/chen-lab-seas/Data-Reliability-Scoring/blob/1ca9ce8ca1f221a2601cb5824aeea0984071ab66/notebooks/image_data_exp.ipynb)
+contains a single-policy CIFAR-10 example with 101 seeds and standard
+deviations. Its final synthetic study uses a different input. For a
+six-policy reconstruction of the paper settings, save the first cell's
+arrays with `np.savez("features.npz", X=X, Y=Y)`. From the repository
+root use `python image_protocol.py notebooks/features.npz > trials.csv`
+with the actual location of that file. The CSV records hull volume,
+Hamming distance and L2 error for each of 100 trials at each corruption
+probability from 0 to 0.40 in steps of 0.04. Within each policy and
+probability, summarize each metric by its mean and sample SD divided by 10.
+
+This new implementation uses seed 0, one fixed mixed policy matrix and
+empirical class centroid cosine similarity for the image analogue of row
+similarity. These conventions have not been verified against historical
+run logs. The published figures have not been regenerated.
+
 ## Overview
 
 This paper introduces the **Gram Determinant Score**, a method for assessing the reliability of reported data without access to ground truth. Given reported labels x-hat and auxiliary observations y drawn from an unknown experiment P(y|x), the score measures how well the reported labels separate the observation distributions across classes.
@@ -30,7 +59,7 @@ Data-Reliability-Scoring/
     synthetic_data_exp.ipynb        -- Experiment 1 (Section 5.1), Figures 2-3, and score comparison (Appendix G)
     additional_synthetic_data_exp.ipynb  -- Supplemental Exp 1 and Exp 2 variants with Gaussian/delta kernels and sample-size studies
     employment_data_exp.ipynb       -- Experiment 3 (Section 5.3), Table 1: CES employment data
-    image_data_exp.ipynb            -- Experiment 2 (Section 5.2), Figure 4: CIFAR-10 SimCLR embeddings
+    image_data_exp.ipynb            -- Experiment 2 (Section 5.2), CIFAR-10 SimCLR embeddings and a convex hull proxy
   data/
     DTS_FedTaxDpst_20051003_20230213.csv  -- Treasury Daily Tax Statement withheld tax deposits
     tri_000000_NSA.csv                    -- BLS CES Total Nonfarm Employment vintage table (NSA)
@@ -81,7 +110,11 @@ Figure 3 (cells 8-9) plots the fraction of Monte Carlo trials in which the score
 
 ### employment_data_exp.ipynb
 
-Reproduces **Table 1** (Section 5.3).
+**Table 1** (Section 5.3) uses 209 aligned months and 208 usable monthly
+differences. For the four-by-four count table C, the reported scale is
+det(C)^2. The normalized plug-in determinant det(CCᵀ/N²) is det(C)^2/N⁸
+with N = 208. The ordering is the same. Archived cell outputs predate
+the added sample-size check.
 
 Uses real BLS CES employment data (three vintages of Total Nonfarm employment) as reported data x-hat, and Treasury withheld income and employment tax deposits as external observations y.
 
@@ -90,12 +123,12 @@ Uses real BLS CES employment data (three vintages of Total Nonfarm employment) a
 
 ### image_data_exp.ipynb
 
-Reproduces **Figure 4** (Section 5.2).
+The notebook retains the original convex hull calculation and saved outputs.
 
-Uses CIFAR-10 images with a SimCLR ResNet-18 encoder (8-dim projections) as observations y. Class labels serve as x, and manipulated labels as x-hat. The kernelized score uses the inner product kernel K(y,y') = <y,y'>.
+Uses CIFAR-10 images with a SimCLR ResNet-18 encoder (8-dim projections) as observations y. Class labels serve as x, and manipulated labels as x-hat.
 
 - **Cell 0:** Trains SimCLR (ResNet-18, projection_dim=8, InfoNCE loss, tau=0.5, 60 epochs, batch=256, lr=5e-3, Adam) on CIFAR-10 training set. Extracts L2-normalized 8-dim embeddings for the 10000 test images.
-- **Cell 1 (Figure 4):** Computes the kernelized score (convex hull volume of per-class mean embeddings) for the random manipulation policy across p in [0.6, 1.0], 101 seeds. Plots Figure 4 (p, Hamming, L2 vs. score).
+- **Cell 1:** Computes the image statistic (convex hull volume of per-class mean embeddings) for the random manipulation policy across p in [0.6, 1.0], 101 seeds. Here p is the retention probability.
 - **Cell 2:** Sample-size ranking study in the image setting using 2D synthetic embeddings (class centroids on a circle) and all six manipulation policies.
 
 ## Data
